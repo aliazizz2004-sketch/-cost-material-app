@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, StatusBar, ActivityIndicator, TouchableOpacity, SafeAreaView, ScrollView, Platform, Alert, BackHandler, Modal, TextInput } from "react-native";
+import { View, Text, StyleSheet, StatusBar, ActivityIndicator, TouchableOpacity, SafeAreaView, ScrollView, Platform, Alert, BackHandler, Modal, TextInput, Image } from "react-native";
 import Animated from 'react-native-reanimated';
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ExchangeRateProvider, useExchangeRate } from "./contexts/ExchangeRateContext";
@@ -29,7 +29,12 @@ import materialsData from "./data/materials";
 import { recognizeMaterial } from "./services/aiRecognition";
 import MaterialResultModal from "./components/MaterialResultModal";
 import AddToProjectCard from "./components/AddToProjectCard";
-import { PageEnter, PageFadeIn } from "./components/animations";
+import { PageEnter, PageFadeIn, CardEnter } from "./components/animations";
+
+// Curated materials with verified local photos for the home page
+// Only picks from IDs 1-56 which have proper require() images
+const HOME_FEATURED_IDS = [22, 21, 30];  // Granite, Marble, Wooden Door
+const HOME_MORE_IDS = [6, 19, 25, 37, 44, 14, 27, 9, 17, 15, 13, 48];
 
 // Wraps any view in a reanimated entering animation
 function AnimatedPage({ children, style }) {
@@ -406,13 +411,13 @@ function AppContent() {
             <SafeAreaView>
               <View style={styles.headerTop}>
                 <View style={styles.headerRow}>
-                  <Text style={[styles.heroTitle]}>
-                    {ar ? "أدوات AI" : ku ? "ئامرازەکانی AI" : "AI Tools"}
+                  <Text style={[styles.heroTitle, kuFont()]}>
+                    {ar ? "الأدوات" : ku ? "ئامرازەکان" : "Tools"}
                   </Text>
                 </View>
                 <View style={styles.headerRow}>
-                  <Text style={styles.heroSub}>
-                    {ar ? "أدوات بناء ذكية" : ku ? "ئامرازە زیرەکەکان بۆ بیناسازی" : "Smart construction tools"}
+                  <Text style={[styles.heroSub, kuFont()]}>
+                    {ar ? "أدوات وميزات بناء ذكية" : ku ? "ئامرازە زیرەکەکان و تایبەتمەندییەکان بۆ بیناسازی" : "Smart construction tools & features"}
                   </Text>
                   <LanguageToggle />
                 </View>
@@ -423,8 +428,12 @@ function AppContent() {
             <View style={styles.mainGrid}>
               {[
                 { id: "ai", icon: "scan", title: ar ? "تعرف AI" : ku ? "ناسینەوەی AI" : "AI Recognizer", desc: ar ? "مسح المواد" : ku ? "سکان بکە بۆ ناسینەوەی مادە" : "Scan materials to identify", color: tc.accent, bg: "rgba(212,168,67,0.15)", onPress: openAiCamera },
+                { id: "est", icon: "layers", title: ar ? "حاسبة التقدير" : ku ? "ژمێرەری خەملاندن (زەرعە)" : "Estimation Calc", desc: ar ? "حسابات هندسية تفصيلية" : ku ? "ژمێریاری ئەندازیاری وردەکاری" : "Detailed engineering calc", color: tc.success, bg: "rgba(46,204,113,0.15)", onPress: () => handleNavNavigate("estimation") },
                 { id: "aiArch", icon: "bot", title: ar ? "معمار AI" : ku ? "ئەندازیاری AI" : "AI Architect", desc: ar ? "إنشاء قائمة مواد كاملة" : ku ? "لیستی تەواوی مادەکان دروست بکە" : "Generate full BOQ list", color: "#DC2626", bg: "rgba(220,38,38,0.15)", onPress: () => handleNavNavigate("aiArchitect") },
+                { id: "delivery", icon: "truck", title: ar ? "حاسبة التوصيل" : ku ? "ژمێرەری گواستنەوە" : "Delivery Calc", desc: ar ? "تكلفة الشحن بين المدن" : ku ? "تێچووی بارکردن بۆ شارەکان" : "Shipping across cities", color: "#059669", bg: "rgba(5,150,105,0.15)", onPress: () => handleNavNavigate("delivery") },
                 { id: "arViz", icon: "glasses", title: ar ? "مشاهد AR" : ku ? "بینەری AR" : "AR Visualizer", desc: ar ? "معاينة المواد قبل الشراء" : ku ? "پێشبینیی ئامرازەکان لە بۆشاییدا" : "Preview tools in space", color: "#7C3AED", bg: "rgba(124,58,237,0.15)", onPress: () => handleNavNavigate("arVisualizer") },
+                { id: "suppliers", icon: "book", title: ar ? "الموردون" : ku ? "دابینکەرەکان" : "Suppliers", desc: ar ? "تواصل مع الموردين" : ku ? "پەیوەندی کردن بە فرۆشیارەوە" : "Connect with vendors", color: "#0891B2", bg: "rgba(8,145,178,0.15)", onPress: () => handleNavNavigate("suppliers") },
+                { id: "community", icon: "chat", title: ar ? "المجتمع" : ku ? "کۆمەڵگا" : "Community", desc: ar ? "اسأل الخبراء" : ku ? "پرسیار بکە لە پسپۆڕەکان" : "Ask experts Q&A", color: tc.primary, bg: "rgba(10,22,40,0.15)", onPress: () => handleNavNavigate("community") },
               ].map(a => (
                 <TouchableOpacity key={a.id} style={[styles.mainCard, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} onPress={a.onPress} activeOpacity={0.8}>
                   <View style={[styles.iconWrap, { backgroundColor: a.bg }]}><AppIcon name={a.icon} size={24} color={a.color} /></View>
@@ -465,58 +474,118 @@ function AppContent() {
               </SafeAreaView>
             </View>
 
-            {/* Stats Row */}
-            <View style={styles.statsWrap}>
-              <View style={[styles.statBox, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
-                <Text style={[styles.statV, { color: tc.primary }]}>{materialsData.length}</Text>
-                <Text style={[styles.statL, { color: tc.mediumGray }, kuFont()]}>{ar ? "المواد" : ku ? "مادەکان" : "Materials"}</Text>
-              </View>
-              <TouchableOpacity style={[styles.statBox, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} activeOpacity={0.7} onPress={() => {
-                const currentStr = rate ? Math.round(rate * 100).toString() : "155000";
-                if (Platform.OS === 'web') {
-                  const val = window.prompt(ar ? "سعر الصرف دينار لـ 100$:" : ku ? "نرخی 100$ بە دینار:" : "IQD for $100:", currentStr);
-                  if (val && !isNaN(Number(val)) && Number(val) > 0) setManualRate(Number(val) / 100);
-                } else {
-                  setRateInputValue(currentStr);
-                  setRateModalVisible(true);
-                }
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 1 }}>
-                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: rate ? '#22c55e' : '#f97316' }} />
-                  <Text style={{ fontSize: 9, color: rate ? '#22c55e' : '#f97316', fontWeight: '800', letterSpacing: 0.5 }}>
-                    {rate ? (ar ? 'مباشر' : ku ? 'ڕاستەوخۆ' : 'LIVE') : (ar ? 'غير متصل' : ku ? 'ئۆفلاین' : 'OFFLINE')}
-                  </Text>
-                </View>
-                <Text style={[styles.statV, { color: tc.primary, fontSize: 20 }]}>
-                  {rate ? Math.round(rate * 100).toLocaleString() : "--"}
+
+            <View style={{ marginTop: 30 }}>
+              <View style={[styles.headerRow, {marginBottom: 16, paddingHorizontal: 20}, isRTL && {flexDirection: 'row-reverse'}]}>
+                <Text style={[styles.sectionTitle, { color: tc.charcoal, marginBottom: 0 }, kuFont()]}>
+                  {ar ? "أحدث المواد المميزة" : ku ? "نوێترین مادە تایبەتەکان" : "Featured New Materials"}
                 </Text>
-                <Text style={[styles.statL, { color: tc.mediumGray }, kuFont()]}>{ar ? "دينار / 100$" : ku ? "دینار / 100$" : "IQD / $100"}</Text>
-              </TouchableOpacity>
-            </View>
+              </View>
 
-            <View style={styles.mainGrid}>
-              <Text style={[styles.sectionTitle, { color: tc.charcoal }, kuFont()]}>{ar ? "الأدوات الرئيسية" : ku ? "ئامرازە سەرەکییەکان" : "Core Tools"}</Text>
-              {topActions.map(a => (
-                <TouchableOpacity key={a.id} style={[styles.mainCard, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} onPress={a.onPress} activeOpacity={0.8}>
-                  <View style={[styles.iconWrap, { backgroundColor: a.bg }]}><AppIcon name={a.icon} size={24} color={a.color} /></View>
-                  <View style={styles.textWrap}>
-                    <Text style={[styles.cardTitle, { color: tc.charcoal }, kuFont()]}>{a.title}</Text>
-                    <Text style={[styles.cardDesc, kuFont()]}>{a.desc}</Text>
-                  </View>
+              {/* Featured Big Cards (3 items) — uses curated IDs with verified local photos */}
+              <View style={{ paddingHorizontal: 20, marginBottom: 24 }}>
+                {HOME_FEATURED_IDS.map((id, index) => {
+                  const mat = materialsData.find(m => m.id === id);
+                  if (!mat) return null;
+                  return (
+                    <Animated.View key={mat.id} entering={CardEnter.delay(index * 80)}>
+                      <TouchableOpacity 
+                        style={[styles.featuredCard, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} 
+                        onPress={() => {
+                          setAiResult({ matched: true, material: mat, confidence: 1, description: mat.descEN, descriptionKU: mat.descKU });
+                          setAiLoading(false);
+                          setAiModalVisible(true);
+                        }} 
+                        activeOpacity={0.9}
+                      >
+                        <Image 
+                          source={typeof mat.image === 'string' ? { uri: mat.image } : mat.image} 
+                          style={styles.featuredImg} 
+                          resizeMode="cover"
+                          onError={() => {}}
+                        />
+                        <View style={[styles.featuredTextWrap, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+                          <View style={[styles.featuredHeader, isRTL && {flexDirection: 'row-reverse'}]}>
+                             <View style={styles.featuredCatBadge}>
+                               <Text style={[styles.featuredCat, kuFont()]}>
+                                 {lang === 'ku' ? mat.categoryKU : lang === 'ar' ? mat.categoryKU : mat.categoryEN}
+                               </Text>
+                             </View>
+                             <View style={styles.featuredPriceBadge}>
+                               <Text style={styles.featuredPrice}>
+                                 {rate ? Math.round(mat.basePrice * rate).toLocaleString() : '--'} <Text style={{fontSize: 10}}>{ar ? 'د.ع' : ku ? 'د.ع' : 'IQD'}</Text>
+                               </Text>
+                             </View>
+                          </View>
+                          <Text style={[styles.featuredTitle, { color: tc.charcoal, textAlign: isRTL ? 'right' : 'left', marginTop: 12 }, kuFont()]} numberOfLines={2}>
+                            {lang === 'ku' ? mat.nameKU : lang === 'ar' ? mat.nameKU : mat.nameEN}
+                          </Text>
+                          <Text style={[styles.featuredDesc, { textAlign: isRTL ? 'right' : 'left' }, kuFont()]} numberOfLines={2}>
+                            {lang === 'ku' ? mat.descKU : mat.descEN}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    </Animated.View>
+                  );
+                })}
+              </View>
+
+              {/* Regular Cards */}
+              <View style={[styles.headerRow, {marginBottom: 12, paddingHorizontal: 20}, isRTL && {flexDirection: 'row-reverse'}]}>
+                <Text style={[styles.sectionTitle, { color: tc.charcoal, marginBottom: 0 }, kuFont()]}>
+                  {ar ? "المزيد من المواد" : ku ? "زیاتر لە مادەکان" : "More Materials"}
+                </Text>
+                <TouchableOpacity onPress={() => handleNavNavigate('storePurpose')} activeOpacity={0.7}>
+                  <Text style={[styles.viewAllText, { color: tc.accent }]}>
+                    {ar ? "عرض الكل" : ku ? "هەموو ببینە" : "View All"}
+                  </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
+              </View>
 
-            <View style={styles.extraGridSection}>
-              <Text style={[styles.sectionTitle, { color: tc.charcoal }, kuFont()]}>{ar ? "ميزات احترافية" : ku ? "تایبەتمەندییە پیشەیییەکان" : "Pro Features"}</Text>
-              <View style={styles.extraGrid}>
-                {extraActions.map(a => (
-                  <TouchableOpacity key={a.id} style={[styles.extraCard, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} onPress={a.onPress} activeOpacity={0.8}>
-                    <View style={[styles.iconWrapSmall, { backgroundColor: a.bg }]}><AppIcon name={a.icon} size={20} color={a.color} /></View>
-                    <Text style={[styles.extraCardTitle, { color: tc.charcoal }, kuFont()]}>{a.title}</Text>
-                    <Text style={[styles.cardDesc, kuFont()]} numberOfLines={2}>{a.desc}</Text>
-                  </TouchableOpacity>
-                ))}
+              <View style={{ gap: 12, paddingHorizontal: 20 }}>
+                {HOME_MORE_IDS.map((id, index) => {
+                  const mat = materialsData.find(m => m.id === id);
+                  if (!mat) return null;
+                  return (
+                    <Animated.View key={mat.id} entering={CardEnter.delay((index + 3) * 60)}>
+                      <TouchableOpacity 
+                        style={[styles.materialHomeCard, { backgroundColor: tc.card, borderColor: tc.cardBorder, flexDirection: isRTL ? 'row-reverse' : 'row' }]} 
+                        onPress={() => {
+                          setAiResult({ matched: true, material: mat, confidence: 1, description: mat.descEN, descriptionKU: mat.descKU });
+                          setAiLoading(false);
+                          setAiModalVisible(true);
+                        }} 
+                        activeOpacity={0.8}
+                      >
+                        <Image 
+                          source={typeof mat.image === 'string' ? { uri: mat.image } : mat.image} 
+                          style={[styles.materialHomeImg, isRTL ? {marginLeft: 16, marginRight: 0} : {marginRight: 16, marginLeft: 0}]} 
+                          resizeMode="cover"
+                          onError={() => {}}
+                        />
+                        <View style={[styles.materialHomeTextWrap, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
+                          <Text style={[styles.materialHomeTitle, { color: tc.charcoal, textAlign: isRTL ? 'right' : 'left' }, kuFont()]} numberOfLines={1}>
+                            {lang === 'ku' ? mat.nameKU : lang === 'ar' ? mat.nameKU : mat.nameEN}
+                          </Text>
+                          <Text style={[styles.materialHomeCat, { textAlign: isRTL ? 'right' : 'left' }, kuFont()]}>
+                            {lang === 'ku' ? mat.categoryKU : lang === 'ar' ? mat.categoryKU : mat.categoryEN}
+                          </Text>
+                          <View style={[styles.materialHomePriceRow, isRTL && {flexDirection: 'row-reverse'}]}>
+                            <Text style={styles.materialHomePrice}>
+                              {rate ? Math.round(mat.basePrice * rate).toLocaleString() : '--'} <Text style={styles.materialHomeCurrency}>{ar ? 'د.ع' : ku ? 'د.ع' : 'IQD'}</Text>
+                            </Text>
+                            <Text style={[styles.materialHomeBasePrice, { marginLeft: isRTL ? 0 : 8, marginRight: isRTL ? 8 : 0 }]}>
+                              ${mat.basePrice}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={[styles.materialHomeAction, isRTL ? {left: 16} : {right: 16}]}>
+                          <AppIcon name={isRTL ? "chevron-left" : "chevron-right"} size={20} color={tc.mediumGray} />
+                        </View>
+                      </TouchableOpacity>
+                    </Animated.View>
+                  );
+                })}
               </View>
             </View>
             <View style={{ height: 100 }} />
@@ -620,6 +689,122 @@ const styles = StyleSheet.create({
   statL: { fontSize: 12, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
   mainGrid: { paddingHorizontal: 20, marginTop: 24, gap: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  featuredCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    marginBottom: 16,
+    overflow: 'hidden',
+    ...shadows.cardLifted,
+  },
+  featuredImg: {
+    width: '100%',
+    height: 180,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  featuredTextWrap: {
+    padding: 16,
+  },
+  featuredHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%'
+  },
+  featuredCatBadge: {
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  featuredCat: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  featuredPriceBadge: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  featuredPrice: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.white,
+  },
+  featuredTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    lineHeight: 24,
+  },
+  featuredDesc: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  viewAllText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  materialHomeCard: {
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    padding: 12, 
+    borderRadius: 20, 
+    borderWidth: 1, 
+    ...shadows.cardLifted,
+    marginBottom: 4,
+    position: 'relative',
+    overflow: 'hidden'
+  },
+  materialHomeImg: { 
+    width: 80, 
+    height: 80, 
+    borderRadius: 14, 
+    marginRight: 16 
+  },
+  materialHomeTextWrap: { 
+    flex: 1, 
+    justifyContent: 'center',
+    paddingRight: 32, // space for chevron
+    paddingLeft: 32
+  },
+  materialHomeTitle: { 
+    fontSize: 16, 
+    fontWeight: '800', 
+    marginBottom: 4 
+  },
+  materialHomeCat: { 
+    fontSize: 13, 
+    color: '#64748B', 
+    marginBottom: 8 
+  },
+  materialHomePriceRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  materialHomePrice: { 
+    fontSize: 16, 
+    fontWeight: '800', 
+    color: '#059669' 
+  },
+  materialHomeCurrency: { 
+    fontSize: 11, 
+    fontWeight: '700' 
+  },
+  materialHomeBasePrice: {
+    fontSize: 13,
+    color: '#94A3B8',
+    fontWeight: '600'
+  },
+  materialHomeAction: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -6,
+    right: 16
+  },
   mainCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, ...shadows.card },
   iconWrap: { width: 50, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   textWrap: { flex: 1 },

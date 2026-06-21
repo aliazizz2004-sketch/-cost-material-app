@@ -38,9 +38,9 @@ const NAV_ITEMS = [
   {
     id: 'aiHub',
     icon: 'sparkles',
-    labelEN: 'AI Tools',
-    labelKU: 'ئامرازی AI',
-    labelAR: 'أدوات الذكاء',
+    labelEN: 'Tools',
+    labelKU: 'ئامرازەکان',
+    labelAR: 'الأدوات',
   },
   {
     id: 'projects',
@@ -66,10 +66,10 @@ const VIEW_TO_TAB = {
   aiHub:       'aiHub',
   aiArchitect: 'aiHub',
   arVisualizer:'aiHub',
-  estimation:  'home',
-  delivery:    'home',
-  suppliers:   'home',
-  community:   'home',
+  estimation:  'aiHub',
+  delivery:    'aiHub',
+  suppliers:   'aiHub',
+  community:   'aiHub',
   projects:    'projects',
   profile:     'profile',
 };

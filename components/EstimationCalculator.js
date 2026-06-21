@@ -164,6 +164,7 @@ export default function EstimationCalculator({ onBack, initialCategory = 'menu',
       const groutVol = (uL + uH) * jointSize * 0.005 * totalTiles; // approx 5mm depth
       const groutKg = Math.ceil(groutVol * 1600); // 1.6kg/m3
       const adhesiveKg = Math.ceil(area * 4); // 4kg per m2
+      const tilesPerBox = Math.max(1, Math.floor(1 / tileArea)); // Prevent division by zero
 
       setResult({
         primaryLabel: copy.netTiles,
@@ -174,7 +175,7 @@ export default function EstimationCalculator({ onBack, initialCategory = 'menu',
         area: area.toFixed(2) + ' m²',
         groutKg,
         adhesiveKg,
-        boxes: Math.ceil(totalTiles / Math.floor(1 / tileArea)), // approx boxes if 1m2 per box
+        boxes: Math.ceil(totalTiles / tilesPerBox), // approx boxes if 1m2 per box
         infoText: copy.infoTile
       });
     }

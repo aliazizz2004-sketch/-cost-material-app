@@ -1,4 +1,4 @@
-﻿/**
+/**
  * MaterialCatalog – Full material store view.
  * Shows SearchBar, MaterialCard list, and TotalCostBar.
  */
@@ -194,7 +194,7 @@ export default function MaterialCatalog({ filterPurposes = [], onBack, onOpenEst
     { id: 'bad', label: t('sortBad'), icon: 'info' },
   ];
 
-  const renderItem = useCallback(({ item }) => (
+  const renderItem = useCallback(({ item, index }) => (
     <MaterialCard
       material={item}
       quantity={quantities[item.id] || 0}
@@ -204,8 +204,9 @@ export default function MaterialCatalog({ filterPurposes = [], onBack, onOpenEst
       onOpenEstimation={onOpenEstimation}
       autoOpenMaterialId={autoOpenMaterialId}
       clearAutoOpen={clearAutoOpen}
+      isFeatured={index < 3 && search.trim() === '' && filterCategory === 'All'}
     />
-  ), [quantities, displayedMaterials, handleQuantityChange, handleSelectItem, onOpenEstimation, autoOpenMaterialId, clearAutoOpen]);
+  ), [quantities, displayedMaterials, handleQuantityChange, handleSelectItem, onOpenEstimation, autoOpenMaterialId, clearAutoOpen, search, filterCategory]);
 
   const keyExtractor = useCallback((item) => String(item.id), []);
 
